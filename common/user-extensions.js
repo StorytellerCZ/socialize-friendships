@@ -134,9 +134,8 @@ export default ({ Meteor, User, Request, RequestsCollection, FriendsCollection }
         /**
         * Send a friendship request to a user
         */
-        requestFriendship() {
-            // insert the request, simple-schema takes care of default fields and values and allow takes care of permissions
-            new Request({ ...this.getLinkObject(), type: 'friend' }).saveAsync();
+        async requestFriendship() {
+            await new Request({ ...this.getLinkObject(), type: 'friend' }).save();
         },
 
         /**

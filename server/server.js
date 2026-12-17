@@ -16,11 +16,11 @@ try {
 }
 
 FriendsCollection.allow({
-    insert(userId, friend) {
+    async insert(userId, friend) {
         if (userId) {
             const user = User.createEmpty(userId);
             const requester = User.createEmpty(friend.friendId);
-            if (!user.hasFriendshipRequestFrom(requester)) {
+            if (!await user.hasFriendshipRequestFromAsync(requester)) {
                 throw new Meteor.Error('NoRequest', 'User must request friendship before friendship is allowed');
             } else {
                 return true;
@@ -36,19 +36,18 @@ FriendsCollection.allow({
     },
 });
 
-FriendsCollection.after.insert(function afterInsert(userId, document) {
+FriendsCollection.after.insert(async function afterInsert(userId, document) {
+    // The reciprocal row belongs to the requester and must not trigger another insert.
+    if (document.userId !== userId) return;
     const user = User.createEmpty(document.friendId);
     const friend = User.createEmpty(userId);
 
-    // this if is a dirty dirty hack, unfortunately collection-hooks bypasses
-    // collection2 with simple-schema when using collection.direct and doesn't
-    // insert a proper record since we rely on simple-schema's autoValue feature
-    if (friend.hasFriendshipRequestFrom(user)) { // TODO: find a way around this hack
-        // remove the the defunct request
-        RequestsCollection.removeAsync({ linkedObjectId: document.userId, requesterId: document.friendId, type: 'friend' });
-        // create a reverse record for the other user
-        // so the connection happens for both users
-        FriendsCollection.insertAsync({ userId: document.friendId, friendId: userId });
+    if (await friend.hasFriendshipRequestFromAsync(user)) {
+        const removed = await RequestsCollection.removeAsync({ linkedObjectId: document.userId, requesterId: document.friendId, type: 'friend' });
+        if (removed) {
+            // Use the ordinary insert so Collection2 still supplies createdAt.
+            await FriendsCollection.insertAsync({ userId: document.friendId, friendId: userId });
+        }
     }
 });
 
