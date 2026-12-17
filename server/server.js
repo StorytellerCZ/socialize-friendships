@@ -54,7 +54,7 @@ FriendsCollection.after.insert(async function afterInsert(userId, document) {
 FriendsCollection.after.remove(function afterRemove(userId, document) {
     // when a friend record is removed, remove the reverse record for the
     // other users so that the friend connection is terminated on both ends
-    FriendsCollection.direct.removeAsync({ userId: document.friendId, friendId: userId });
+    return FriendsCollection.direct.removeAsync({ userId: document.friendId, friendId: userId });
 });
 
 RequestsCollection.allow({
@@ -102,13 +102,13 @@ RequestsCollection.allow({
 });
 
 
-User.onBlocked(function onBlockedHook(userId, blockedUserId) {
+User.onBlocked(async function onBlockedHook(userId, blockedUserId) {
     const blockedUser = User.createEmpty(blockedUserId);
     // If the users are friends, we need to sever that connection
-    blockedUser.unfriendAsync();
+    await blockedUser.unfriendAsync();
 
     // If there are any requests between the users, clean them up.
-    RequestsCollection.removeAsync({
+    await RequestsCollection.removeAsync({
         $or: [
             { linkedObjectId: userId, requesterId: blockedUserId },
             { linkedObjectId: blockedUserId, requesterId: userId },

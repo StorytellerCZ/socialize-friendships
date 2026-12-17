@@ -36,12 +36,13 @@ export default ({ Meteor, User, Request, RequestsCollection, FriendsCollection }
         /**
         * Remove the friendship connection between the user and the logged in user
         */
-        unfriend() {
+        async unfriend() {
+            if (Meteor.isServer) return this.unfriendAsync();
             const friend = FriendsCollection.findOne({ userId: Meteor.userId(), friendId: this._id });
 
             // if we have a friend record, remove it. FriendsCollection.after.remove will
             // take care of removing reverse friend connection for other user
-            friend && friend.remove();
+            if (friend) await friend.remove();
         },
         async unfriendAsync() {
             const userId = Meteor.userId();
@@ -49,7 +50,7 @@ export default ({ Meteor, User, Request, RequestsCollection, FriendsCollection }
 
             // if we have a friend record, remove it. FriendsCollection.after.remove will
             // take care of removing reverse friend connection for other user
-            friend && friend.removeAsync();
+            if (friend) await friend.remove();
         },
 
         /**
